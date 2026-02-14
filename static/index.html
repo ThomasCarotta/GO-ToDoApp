@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Go Todo Full Stack</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; padding: 20px; }
+        .container { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
+        h1 { text-align: center; color: #1a73e8; }
+        .input-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+        input, textarea { padding: 10px; border: 1px solid #ddd; border-radius: 6px; }
+        button#add-btn { background-color: #1a73e8; color: white; border: none; padding: 12px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        
+        ul { list-style: none; padding: 0; }
+        li { background: #fff; border: 1px solid #eee; margin-bottom: 10px; padding: 15px; border-radius: 8px; transition: 0.2s; }
+        .todo-header { display: flex; align-items: center; gap: 10px; }
+        .todo-body { margin-left: 30px; font-size: 0.9em; color: #666; margin-top: 5px; }
+        .completed-text { text-decoration: line-through; color: #a0a0a0; }
+        
+        .actions { margin-top: 10px; display: flex; justify-content: flex-end; gap: 5px; }
+        .btn-edit { background: #ffc107; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+        .btn-delete { background: #ff4d4d; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Mis Tareas en Go</h1>
+        <div class="input-group">
+            <input type="text" id="todo-title" placeholder="Título de la tarea">
+            <textarea id="todo-desc" placeholder="Descripción (opcional)"></textarea>
+            <button id="add-btn" onclick="addTodo()">Guardar Tarea</button>
+        </div>
+        <ul id="todo-list"></ul>
+    </div>
+
+    <script>
+        const API_URL = '/todos';
+
+        async function loadTodos() {
+            const res = await fetch(API_URL);
+            const json = await res.json();
+            const list = document.getElementById('todo-list');
+            list.innerHTML = '';
+            
+            json.data.forEach(todo => {
+                const li = document.createElement('li');
+                li.innerHTML = `
+                    <div class="todo-header">
+                        <input type="checkbox" ${todo.completed ? 'checked' : ''} onchange="toggleComplete(${todo.ID}, ${todo.completed})">
+                        <strong class="${todo.completed ? 'completed-text' : ''}">${todo.title}</strong>
+                    </div>
+                    <div class="todo-body ${todo.completed ? 'completed-text' : ''}">
+                        ${todo.description || 'Sin descripción'}
+                    </div>
+                    <div class="actions">
+                        <button class="btn-edit" onclick="editTodo(${todo.ID}, '${todo.title}')">✏️ Editar</button>
+                        <button class="btn-delete" onclick="deleteTodo(${todo.ID})">🗑️ Borrar</button>
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+        }
+
+        async function addTodo() {
+            const titleInput = document.getElementById('todo-title');
+            const descInput = document.getElementById('todo-desc');
+            if (!titleInput.value) return alert("El título es obligatorio");
+
+            await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    title: titleInput.value, 
+                    description: descInput.value,
+                    completed: false 
+                })
+            });
+            titleInput.value = '';
+            descInput.value = '';
+            loadTodos();
+        }
+
+        async function toggleComplete(id, currentStatus) {
+            await fetch(`${API_URL}/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ completed: !currentStatus })
+            });
+            loadTodos();
+        }
+
+        async function editTodo(id, oldTitle) {
+            const newTitle = prompt("Editar título:", oldTitle);
+            if (newTitle && newTitle !== oldTitle) {
+                await fetch(`${API_URL}/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title: newTitle })
+                });
+                loadTodos();
+            }
+        }
+
+        async function deleteTodo(id) {
+            if (confirm("¿Seguro que quieres borrarla?")) {
+                await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                loadTodos();
+            }
+        }
+
+        loadTodos();
+    </script>
+</body>
+</html>
